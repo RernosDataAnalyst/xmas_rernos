@@ -368,3 +368,16 @@ fieldset {
     padding: 5px;
   }
 }
+.room-title {
+  border-left: 4px solid #ef5223;
+  padding-left: 14px;
+  margin-block: 8px 18px;
+}
+.room-title div {
+  color: var(--green);
+  font-weight: 600;
+}
+.tile span small {
+  margin-top: 3px;
+  font-size: 14px;
+}

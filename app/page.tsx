@@ -14,19 +14,29 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import Scene from "./scene";
 const teams = [
-  "Marketing + Luxury",
-  "Modern Trade + GFP",
-  "HR + SS. + OEM",
+  "MKT Team",
+  "MT + GFP",
+  "HR + Super Solution + OEM",
   "ลาโบเต้",
-  "Traditional Trade",
+  "TT",
   "การเงิน",
   "บัญชี",
   "IT + PD",
-  "Sales Spec. + Designer",
-  "Cheno + Project Sales",
+  "Project Sales + Sales Spec. + Designer",
+  "Cheno",
 ];
-const judges = ["พี่หนุ่ม", "พี่ต่อ", "พี่ป็อป", "คุณจี้"];
-
+const locations = [
+  "อาคาร 11/17 ชั้น 3",
+  "อาคาร 11/17 ชั้น 2",
+  "อาคาร 11/17 ชั้น 1",
+  "อาคาร 11/21 ชั้น 1",
+  "อาคาร 11/6 ชั้น 3",
+  "อาคาร 11/11 ชั้น 3",
+  "อาคาร 11/11 ชั้น 2",
+  "อาคาร 11/11 ชั้นลอย",
+  "อาคาร 11/9 ชั้น 3",
+  "อาคาร 11/9 ชั้น 2",
+];
 const groups = ["ความสวยงาม", "ความคิดสร้างสรรค์", "การถ่ายทอดแนวคิด 5 Open"];
 const criteria = [
   "ความสวยงามและความโดดเด่นโดยรวม",
@@ -111,7 +121,8 @@ export default function Page() {
       location.origin + "/?" + (event === "practice" ? "practice&" : "");
     setup({ role, key, event, base, home, tv: query.has("tv") });
     const saved = Number(localStorage.getItem("judge" + event));
-    if (role === "judge" && judges[saved - 1]) choose(saved);
+    if (role === "judge" && Number.isInteger(saved) && saved >= 1 && saved <= 4)
+      choose(saved);
     let stop = false,
       ws: WebSocket,
       timer: number,
@@ -177,7 +188,8 @@ export default function Page() {
       window.removeEventListener("focus", read);
     };
   }, []);
-  const names = data?.names ?? judges;
+  const names =
+    data?.names ?? Array.from({ length: 4 }, (_, i) => "กรรมการ " + (i + 1));
   const votes = data?.votes || [],
     final = data?.status === "final",
     open = data?.status === "open";
@@ -197,7 +209,27 @@ export default function Page() {
   const done = (id: number) =>
     votes.some((v) => v.judge === judge && v.team === id);
   const draft = (id: number) => ["xmas", event, judge, id].join("-");
+  const roomKey = "room-" + event + "-" + judge;
+  const resumed = useRef(0);
+  function pending(start: number) {
+    for (let offset = 0; offset < teams.length; offset++) {
+      const id = ((start - 1 + offset) % teams.length) + 1;
+      if (id !== team && !done(id)) return id;
+    }
+    return 0;
+  }
+  useEffect(() => {
+    if (!judge || !open || role !== "judge" || resumed.current === judge)
+      return;
+    resumed.current = judge;
+    const last = Number(localStorage.getItem(roomKey));
+    const start =
+      Number.isInteger(last) && last >= 1 && last <= teams.length ? last : 1;
+    if (!team) pick(pending(start));
+  }, [judge, open, role, roomKey]);
   function pick(id: number) {
+    if (id) localStorage.setItem(roomKey, String(id));
+    else localStorage.removeItem(roomKey);
     select(id);
     msg("");
     mark(
@@ -229,9 +261,13 @@ export default function Page() {
         );
       if (op === "vote") {
         localStorage.removeItem(draft(team));
-        select(0);
-        window.scrollTo(0, 0);
-        msg("ส่งคะแนน " + teams[team - 1] + " แล้ว ✓");
+        const next = pending(team + 1);
+        pick(next);
+        msg(
+          next
+            ? "ส่งคะแนนห้อง " + num(team) + " แล้ว ✓"
+            : "ส่งคะแนนครบทั้ง 10 ห้องแล้ว ✓",
+        );
       } else msg("บันทึกแล้ว ✓");
     } catch (e) {
       window.scrollTo(0, 0);
@@ -415,6 +451,7 @@ export default function Page() {
                           </span>
                         </summary>
                         <div className="extra">
+                          <b>{locations[t.id - 1]}</b>
                           {groups.map((g, i) => (
                             <div key={i}>
                               {g}{" "}
@@ -440,7 +477,7 @@ export default function Page() {
             {!judge ? (
               <>
                 <h2>เลือกชื่อกรรมการ</h2>
-                {judges.map((j, i) => (
+                {names.map((j, i) => (
                   <button
                     className="tile"
                     key={j}
@@ -449,10 +486,7 @@ export default function Page() {
                       localStorage.setItem("judge" + event, String(i + 1));
                     }}
                   >
-                    <span>
-                      {j}
-                      <small>{names[i]}</small>
-                    </span>
+                    <span>{j}</span>
                     {votes.filter((v) => v.judge === i + 1).length}/10{" "}
                     <ChevronRight />
                   </button>
@@ -460,11 +494,13 @@ export default function Page() {
               </>
             ) : (
               <>
-                <div className="flex justify-between">
-                  <b>{judges[judge - 1]}</b>
+                <div className="flex items-center justify-between gap-2">
+                  <b>{names[judge - 1]}</b>
                   <button
+                    className="shrink-0 text-sm"
                     disabled={busy}
                     onClick={() => {
+                      resumed.current = 0;
                       choose(0);
                       select(0);
                       msg("");
@@ -489,7 +525,10 @@ export default function Page() {
                         onClick={() => pick(i + 1)}
                       >
                         <b>{num(i + 1)}</b>
-                        <span>{t}</span>
+                        <span>
+                          {t}
+                          <small>{locations[i]}</small>
+                        </span>
                         {done(i + 1) ? (
                           <Check aria-label="ส่งแล้ว" />
                         ) : open ? (
@@ -505,7 +544,11 @@ export default function Page() {
                     <button disabled={busy} onClick={() => pick(0)}>
                       <ArrowLeft /> กลับ
                     </button>
-                    <h2>{teams[team - 1]}</h2>
+                    <div className="room-title">
+                      <b>ห้อง {num(team)} / 10</b>
+                      <h2>{teams[team - 1]}</h2>
+                      <div>{locations[team - 1]}</div>
+                    </div>
                     {done(team) ? (
                       <p>ส่งคะแนนห้องนี้แล้ว</p>
                     ) : (
@@ -519,7 +562,7 @@ export default function Page() {
                             onClick={() => {
                               if (
                                 confirm(
-                                  judges[judge - 1] +
+                                  names[judge - 1] +
                                     " ยืนยัน " +
                                     teams[team - 1] +
                                     " " +
@@ -530,7 +573,8 @@ export default function Page() {
                                 send("vote", { team, judge, scores });
                             }}
                           >
-                            ส่งคะแนน ({scores.filter((n) => n >= 0).length}/9)
+                            {pending(team + 1) ? "ส่งและไปต่อ" : "ส่งคะแนน"} (
+                            {scores.filter((n) => n >= 0).length}/9)
                           </button>
                         </div>
                       </fieldset>
@@ -593,7 +637,7 @@ export default function Page() {
               <QR title="Judge" url={home + "judge#" + data.key} />
             </section>
             <p>เก็บ QR กรรมการไว้เฉพาะกลุ่ม • กดคะแนนเพื่อปลดล็อก</p>
-            {judges.map((j, i) => (
+            {names.map((j, i) => (
               <section key={j}>
                 <h3>
                   {j} • {votes.filter((v) => v.judge === i + 1).length}/10
