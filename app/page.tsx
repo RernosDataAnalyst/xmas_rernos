@@ -25,6 +25,9 @@ const teams = [
   "Project Sales + Sales Spec. + Designer",
   "Cheno",
 ];
+// Keep database IDs and saved drafts stable when the visit order changes.
+const order = [1, 2, 3, 4, 5, 8, 9, 10, 7, 6];
+const position = (id: number) => order.indexOf(id) + 1;
 const locations = [
   "อาคาร 11/17 ชั้น 3",
   "อาคาร 11/17 ชั้น 2",
@@ -193,11 +196,11 @@ export default function Page() {
   const votes = data?.votes || [],
     final = data?.status === "final",
     open = data?.status === "open";
-  const list = teams
+  const list = order
     .map(
-      (_, i) =>
-        data?.teams?.find((t) => t.id === i + 1) || {
-          id: i + 1,
+      (id) =>
+        data?.teams?.find((t) => t.id === id) || {
+          id,
           n: 0,
           a: 0,
           b: 0,
@@ -213,7 +216,7 @@ export default function Page() {
   const resumed = useRef(0);
   function pending(start: number) {
     for (let offset = 0; offset < teams.length; offset++) {
-      const id = ((start - 1 + offset) % teams.length) + 1;
+      const id = order[(start - 1 + offset) % order.length];
       if (id !== team && !done(id)) return id;
     }
     return 0;
@@ -225,7 +228,7 @@ export default function Page() {
     const last = Number(localStorage.getItem(roomKey));
     const start =
       Number.isInteger(last) && last >= 1 && last <= teams.length ? last : 1;
-    if (!team) pick(pending(start));
+    if (!team) pick(pending(position(start)));
   }, [judge, open, role, roomKey]);
   function pick(id: number) {
     if (id) localStorage.setItem(roomKey, String(id));
@@ -261,11 +264,11 @@ export default function Page() {
         );
       if (op === "vote") {
         localStorage.removeItem(draft(team));
-        const next = pending(team + 1);
+        const next = pending(position(team) + 1);
         pick(next);
         msg(
           next
-            ? "ส่งคะแนนห้อง " + num(team) + " แล้ว ✓"
+            ? "ส่งคะแนนห้อง " + num(position(team)) + " แล้ว ✓"
             : "ส่งคะแนนครบทั้ง 10 ห้องแล้ว ✓",
         );
       } else msg("บันทึกแล้ว ✓");
@@ -286,7 +289,9 @@ export default function Page() {
     const book = new Workbook();
     const sheet = book.addWorksheet("คะแนน");
     sheet.addRow(["ห้อง", "กรรมการ", ...criteria, "รวม"]);
-    for (const v of votes)
+    for (const v of [...votes].sort(
+      (a, b) => position(a.team) - position(b.team) || a.judge - b.judge,
+    ))
       sheet.addRow([
         teams[v.team - 1],
         names[v.judge - 1],
@@ -438,7 +443,7 @@ export default function Page() {
                             {t.n ? rank : "–"}
                           </span>
                           <span>
-                            <small>TEAM {num(t.id)}</small>
+                            <small>TEAM {num(position(t.id))}</small>
                             <strong>{teams[t.id - 1]}</strong>
                           </span>
                           {[t.a, t.b, t.c].map((s, i) => (
@@ -517,19 +522,19 @@ export default function Page() {
                       ให้คะแนนแล้ว {votes.filter((v) => v.judge === judge).length}
                       /10 ห้อง
                     </h2>
-                    {teams.map((t, i) => (
+                    {order.map((id, i) => (
                       <button
                         className="tile"
-                        key={t}
-                        disabled={!open || done(i + 1) || busy}
-                        onClick={() => pick(i + 1)}
+                        key={id}
+                        disabled={!open || done(id) || busy}
+                        onClick={() => pick(id)}
                       >
                         <b>{num(i + 1)}</b>
                         <span>
-                          {t}
-                          <small>{locations[i]}</small>
+                          {teams[id - 1]}
+                          <small>{locations[id - 1]}</small>
                         </span>
-                        {done(i + 1) ? (
+                        {done(id) ? (
                           <Check aria-label="ส่งแล้ว" />
                         ) : open ? (
                           <ChevronRight />
@@ -545,7 +550,7 @@ export default function Page() {
                       <ArrowLeft /> กลับ
                     </button>
                     <div className="room-title">
-                      <b>ห้อง {num(team)} / 10</b>
+                      <b>ห้อง {num(position(team))} / 10</b>
                       <h2>{teams[team - 1]}</h2>
                       <div>{locations[team - 1]}</div>
                     </div>
@@ -573,8 +578,10 @@ export default function Page() {
                                 send("vote", { team, judge, scores });
                             }}
                           >
-                            {pending(team + 1) ? "ส่งและไปต่อ" : "ส่งคะแนน"} (
-                            {scores.filter((n) => n >= 0).length}/9)
+                            {pending(position(team) + 1)
+                              ? "ส่งและไปต่อ"
+                              : "ส่งคะแนน"}{" "}
+                            ({scores.filter((n) => n >= 0).length}/9)
                           </button>
                         </div>
                       </fieldset>
@@ -642,9 +649,10 @@ export default function Page() {
                 <h3>
                   {j} • {votes.filter((v) => v.judge === i + 1).length}/10
                 </h3>
-                {teams.map((t, k) => {
+                {order.map((id) => {
+                  const t = teams[id - 1];
                   const v = votes.find(
-                    (v) => v.judge === i + 1 && v.team === k + 1,
+                    (v) => v.judge === i + 1 && v.team === id,
                   );
                   return (
                     <button
@@ -654,7 +662,7 @@ export default function Page() {
                       onClick={() =>
                         confirm(
                           "ปลดล็อกและนำคะแนน " + j + " " + t + " ออกจากผล?",
-                        ) && send("unlock", { judge: i + 1, team: k + 1 })
+                        ) && send("unlock", { judge: i + 1, team: id })
                       }
                     >
                       <span>
