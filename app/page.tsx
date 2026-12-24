@@ -427,8 +427,7 @@ export default function Page() {
                 onClick={toggleFull}
                 aria-label={full ? "ออกจากเต็มจอ" : "เต็มจอ"}
               >
-                {full ? <Minimize size={18} /> : <Maximize size={18} />}
-                <span>{full ? "ออกจากเต็มจอ" : "เต็มจอ"}</span>
+                {full ? <Minimize size={22} /> : <Maximize size={22} />}
               </button>
             )}
             <span className={online ? "live" : "offline"}>

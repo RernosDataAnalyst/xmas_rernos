@@ -401,10 +401,10 @@ fieldset {
   order: 2;
   background: #bc370f;
   color: white;
-  padding: 0 14px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   border-radius: 12px;
-  gap: 7px;
-  white-space: nowrap;
 }
 header.presenting .wrap {
   width: 96%;
@@ -457,10 +457,6 @@ header.presenting .wrap {
   .live-controls {
     gap: 5px;
   }
-  .fullscreen-btn {
-    font-size: 13px;
-    padding: 0 8px;
-  }
   header:has(.fullscreen-btn) img {
     width: 75px;
   }
@@ -472,15 +468,6 @@ header.presenting .wrap {
   .show-results .winner {
     flex-direction: column;
     gap: 4px;
-  }
-}
-@media (max-width: 420px) {
-  .live-controls:has(b) .fullscreen-btn span,
-  .presenting .fullscreen-btn span {
-    display: none;
-  }
-  .fullscreen-btn {
-    min-width: 44px;
   }
 }
 
