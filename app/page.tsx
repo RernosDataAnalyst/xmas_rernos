@@ -10,6 +10,8 @@ import {
   Radio,
   Snowflake,
   Monitor,
+  Maximize,
+  Minimize,
 } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import Scene from "./scene";
@@ -112,6 +114,36 @@ export default function Page() {
   } | null>(null);
   const original = editing?.scores.reduce((a, b) => a + b, 0);
   const unchanged = editing?.scores.every((n, i) => scores[i] === n);
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement);
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.fullscreenElement) setFull(false);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+  async function toggleFull() {
+    if (full) {
+      if (document.fullscreenElement)
+        await document.exitFullscreen().catch(() => {});
+      setFull(!!document.fullscreenElement);
+      return;
+    }
+    show(false);
+    window.scrollTo(0, 0);
+    if (document.fullscreenEnabled) {
+      try {
+        await document.documentElement.requestFullscreen();
+        return;
+      } catch {}
+    }
+    setFull(true);
+  }
   const refresh = useRef(() => {});
   useEffect(() => {
     const query = new URLSearchParams(location.search),
@@ -384,11 +416,21 @@ export default function Page() {
   ));
   return (
     <MotionConfig reducedMotion="user">
-      <header>
+      <header className={full ? "presenting" : ""}>
         <div className="wrap flex items-center justify-between">
           <img src="/logo.png" alt="Rernos Group" width="117" />
-          <div className="flex items-center gap-3">
+          <div className="live-controls flex items-center gap-3">
             {event === "practice" && <b>รอบซ้อม</b>}
+            {role === "board" && data && (
+              <button
+                className="fullscreen-btn"
+                onClick={toggleFull}
+                aria-label={full ? "ออกจากเต็มจอ" : "เต็มจอ"}
+              >
+                {full ? <Minimize size={18} /> : <Maximize size={18} />}
+                <span>{full ? "ออกจากเต็มจอ" : "เต็มจอ"}</span>
+              </button>
+            )}
             <span className={online ? "live" : "offline"}>
               <Radio size={16} />
               {online ? "LIVE" : "กำลังเชื่อมต่อ"}
@@ -396,13 +438,13 @@ export default function Page() {
           </div>
         </div>
       </header>
-      <main className={"wrap " + (tv ? "tv" : "")}>
+      <main className={"wrap " + (full ? "tv show-results" : tv ? "tv" : "")}>
         {error && <p role="alert">{error}</p>}
         {!data ? (
           <p>กำลังโหลดข้อมูล…</p>
         ) : role === "board" ? (
           <>
-            {!tv && (
+            {!tv && !full && (
               <div className="hero">
                 <Scene />
                 <div className="relative">
