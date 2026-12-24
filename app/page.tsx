@@ -106,6 +106,12 @@ export default function Page() {
     [team, select] = useState(0),
     [scores, mark] = useState<number[]>([]),
     [note, msg] = useState("");
+  const [editing, setEditing] = useState<{
+    version: string;
+    scores: number[];
+  } | null>(null);
+  const original = editing?.scores.reduce((a, b) => a + b, 0);
+  const unchanged = editing?.scores.every((n, i) => scores[i] === n);
   const refresh = useRef(() => {});
   useEffect(() => {
     const query = new URLSearchParams(location.search),
@@ -230,7 +236,37 @@ export default function Page() {
       Number.isInteger(last) && last >= 1 && last <= teams.length ? last : 1;
     if (!team) pick(pending(position(start)));
   }, [judge, open, role, roomKey]);
+  async function loadBallot(id: number) {
+    if (busy) return;
+    wait(true);
+    msg("");
+    try {
+      const r = await fetch(base + "ballot", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + key,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ judge, team: id }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!r.ok) throw Error();
+      const ballot = await r.json();
+      if (!ballot.version || ballot.scores?.length !== 9) throw Error();
+      setEditing(ballot);
+      select(id);
+      mark(ballot.scores);
+      window.scrollTo(0, 0);
+    } catch {
+      msg("โหลดคะแนนเดิมไม่ได้ กรุณาตรวจสอบสถานะแล้วลองอีกครั้ง");
+      window.scrollTo(0, 0);
+      refresh.current();
+    } finally {
+      wait(false);
+    }
+  }
   function pick(id: number) {
+    setEditing(null);
     if (id) localStorage.setItem(roomKey, String(id));
     else localStorage.removeItem(roomKey);
     select(id);
@@ -259,10 +295,15 @@ export default function Page() {
       if (!r.ok)
         throw Error(
           r.status === 409
-            ? "ข้อมูลเปลี่ยนแล้ว กรุณาตรวจสอบสถานะอีกครั้ง"
+            ? op === "edit"
+              ? "ข้อมูลเปลี่ยนแล้ว กรุณากลับไปเปิดคะแนนล่าสุดอีกครั้ง"
+              : "ข้อมูลเปลี่ยนแล้ว กรุณาตรวจสอบสถานะอีกครั้ง"
             : "บันทึกไม่ได้ โปรดตรวจสอบสิทธิ์และคะแนน",
         );
-      if (op === "vote") {
+      if (op === "edit") {
+        pick(0);
+        msg("แก้ไขคะแนน " + teams[team - 1] + " แล้ว • " + total + " / 100");
+      } else if (op === "vote") {
         localStorage.removeItem(draft(team));
         const next = pending(position(team) + 1);
         pick(next);
@@ -327,7 +368,8 @@ export default function Page() {
                       const next = [...scores];
                       next[j] = n;
                       mark(next);
-                      localStorage.setItem(draft(team), JSON.stringify(next));
+                      if (!editing)
+                        localStorage.setItem(draft(team), JSON.stringify(next));
                     }}
                   >
                     {n}
@@ -506,6 +548,7 @@ export default function Page() {
                     disabled={busy}
                     onClick={() => {
                       resumed.current = 0;
+                      setEditing(null);
                       choose(0);
                       select(0);
                       msg("");
@@ -526,8 +569,8 @@ export default function Page() {
                       <button
                         className="tile"
                         key={id}
-                        disabled={!open || done(id) || busy}
-                        onClick={() => pick(id)}
+                        disabled={!open || busy}
+                        onClick={() => (done(id) ? loadBallot(id) : pick(id))}
                       >
                         <b>{num(i + 1)}</b>
                         <span>
@@ -535,7 +578,10 @@ export default function Page() {
                           <small>{locations[id - 1]}</small>
                         </span>
                         {done(id) ? (
-                          <Check aria-label="ส่งแล้ว" />
+                          <span className="edit-link">
+                            <Check size={16} aria-label="ส่งแล้ว" />
+                            {open ? "แก้ไขคะแนน" : "ส่งแล้ว"}
+                          </span>
                         ) : open ? (
                           <ChevronRight />
                         ) : (
@@ -547,14 +593,22 @@ export default function Page() {
                 ) : (
                   <>
                     <button disabled={busy} onClick={() => pick(0)}>
-                      <ArrowLeft /> กลับ
+                      <ArrowLeft />{" "}
+                      {editing ? "ยกเลิกการแก้ไข" : "รายการห้อง / แก้ไขคะแนน"}
                     </button>
                     <div className="room-title">
                       <b>ห้อง {num(position(team))} / 10</b>
                       <h2>{teams[team - 1]}</h2>
                       <div>{locations[team - 1]}</div>
                     </div>
-                    {done(team) ? (
+                    {editing && (
+                      <div className="editing">
+                        แก้ไขคะแนน • เดิม {original} / 100
+                        <br />
+                        <small>คะแนนเดิมจะยังอยู่จนกว่าจะยืนยันบันทึก</small>
+                      </div>
+                    )}
+                    {done(team) && !editing ? (
                       <p>ส่งคะแนนห้องนี้แล้ว</p>
                     ) : (
                       <fieldset disabled={busy || !open}>
@@ -563,8 +617,31 @@ export default function Page() {
                           <strong>{total} / 100</strong>
                           <button
                             className="primary"
-                            disabled={scores.includes(-1) || busy}
+                            disabled={
+                              scores.includes(-1) || busy || unchanged || !open
+                            }
                             onClick={() => {
+                              if (editing) {
+                                if (
+                                  confirm(
+                                    names[judge - 1] +
+                                      " ยืนยันแก้ไข " +
+                                      teams[team - 1] +
+                                      " จาก " +
+                                      original +
+                                      " เป็น " +
+                                      total +
+                                      " คะแนน?",
+                                  )
+                                )
+                                  send("edit", {
+                                    team,
+                                    judge,
+                                    scores,
+                                    version: editing.version,
+                                  });
+                                return;
+                              }
                               if (
                                 confirm(
                                   names[judge - 1] +
@@ -578,9 +655,11 @@ export default function Page() {
                                 send("vote", { team, judge, scores });
                             }}
                           >
-                            {pending(position(team) + 1)
-                              ? "ส่งและไปต่อ"
-                              : "ส่งคะแนน"}{" "}
+                            {editing
+                              ? "บันทึกการแก้ไข"
+                              : pending(position(team) + 1)
+                                ? "ส่งและไปต่อ"
+                                : "ส่งคะแนน"}{" "}
                             ({scores.filter((n) => n >= 0).length}/9)
                           </button>
                         </div>
