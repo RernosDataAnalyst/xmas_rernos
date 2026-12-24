@@ -509,14 +509,19 @@ export default function Page() {
                   </span>
                 </div>
                 <div className="board">
-                  <div className="row heading">
-                    <span>อันดับ</span>
-                    <span>ทีม</span>
-                    <span>สวยงาม /30</span>
-                    <span>สร้างสรรค์ /30</span>
-                    <span>5 Open /40</span>
-                    <span>กรรมการ</span>
-                    <span>รวม /100</span>
+                  <div className="heading legend">
+                    <span>
+                      <i />
+                      สวยงาม /30
+                    </span>
+                    <span>
+                      <i />
+                      สร้างสรรค์ /30
+                    </span>
+                    <span>
+                      <i />5 Open /40
+                    </span>
+                    <strong>คะแนนเฉลี่ย /100</strong>
                   </div>
                   {list.map((t) => {
                     const rank = list.findIndex((x) => !compare(x, t)) + 1;
@@ -530,10 +535,25 @@ export default function Page() {
                             <small>TEAM {num(position(t.id))}</small>
                             <strong>{teams[t.id - 1]}</strong>
                           </span>
-                          {[t.a, t.b, t.c].map((s, i) => (
-                            <span key={i}>{fmt(s, t.n)}</span>
-                          ))}
-                          <span>{t.n}/4</span>
+                          <div className="bar-track" aria-hidden="true">
+                            {[t.a, t.b, t.c].map((value, i) => (
+                              <motion.div
+                                className="segment"
+                                key={i}
+                                initial={false}
+                                animate={{
+                                  width: (t.n ? value / t.n : 0) + "%",
+                                }}
+                                transition={{ duration: 0.45 }}
+                              />
+                            ))}
+                          </div>
+                          <span
+                            className="judged"
+                            aria-label={"กรรมการ " + t.n + " จาก 4 คน"}
+                          >
+                            {t.n}/4
+                          </span>
                           <span>
                             <b>{fmt(sum(t), t.n)}</b>
                             <ChevronRight size={15} />
