@@ -562,3 +562,29 @@ details[open] summary svg {
     font-size: 13px;
   }
 }
+.hero h1 {
+  font-size: clamp(18px, 4.05vw, 42px);
+  line-height: 1.1;
+}
+.result-title {
+  gap: 8px;
+}
+.result-title h2 {
+  font-size: clamp(18px, 2.55vw, 28px);
+  text-wrap: balance;
+}
+.result-title > span {
+  white-space: nowrap;
+}
+@media (max-width: 760px) {
+  .result-title {
+    align-items: start;
+    flex-direction: column;
+  }
+  .result-title > span {
+    font-size: 14px;
+  }
+  .hero h1 {
+    font-size: clamp(18px, 5.5vw, 32px);
+  }
+}

@@ -448,12 +448,12 @@ export default function Page() {
                 <Scene />
                 <div className="relative">
                   <div className="flex gap-2 items-center font-bold">
-                    <Snowflake size={18} /> 5 OPEN • 2026
+                    <Snowflake size={18} /> 5 OPEN • 2027
                   </div>
                   <h1>
-                    Christmas
+                    OPEN CHRISTMAS
                     <br />
-                    Contest
+                    &amp; HAPPY NEW YEAR
                   </h1>
                   <strong>ประกวดตกแต่งห้องคริสต์มาส</strong>
                 </div>
@@ -499,10 +499,8 @@ export default function Page() {
                     </h2>
                   </section>
                 )}
-                <div className="flex justify-between items-center my-5">
-                  <h2>
-                    {final ? "ผลการแข่งขัน" : open ? "อันดับชั่วคราว" : "ปิดรับคะแนน"}
-                  </h2>
+                <div className="result-title flex justify-between items-center my-5">
+                  <h2>ผลคะแนน OPEN CHRISTMAS &amp; HAPPY NEW YEAR 2027</h2>
                   <span>
                     ส่งแล้ว <b>{count} / 40</b> ใบ
                   </span>
